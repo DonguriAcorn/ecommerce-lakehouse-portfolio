@@ -1,7 +1,8 @@
 """セマンティックレイヤー Lv2 の読み込み関数(handoff §9)。
 
 semantic/metrics.yml の指標の定義を読み、DuckDB の SQL を組み立てて、
-app/data/ の Parquet から数字を出す。ダッシュボードと AI アナリストは、この関数だけを通す。
+app/data/ の Parquet から数字を出す。
+ダッシュボードと、将来の AI アナリスト(任意)は、この関数だけを通す。
 
 使い方:
     from semantic.metrics import query_metric

@@ -1,10 +1,10 @@
-# プロジェクトの引き継ぎメモ(更新: 2026-11-27)
+# プロジェクトの引き継ぎメモ(更新: 2026-11-29)
 
 ## 目的
 データエンジニアのポートフォリオ。EC データ(Olist)を、取り込み → 整形 → 集計 → Streamlit のダッシュボードと AI アナリストまで流す。要件、スコープ、フェーズ計画は docs/handoff.md(原本)を読む。タスク、進捗、現在の状態は docs/tasks.md を読む。
 
 ## 技術
-S3 + Iceberg + Glue Data Catalog、Athena + dbt-athena、Airflow(ローカルの Docker、フェーズ2)、Terraform、GitHub Actions(OIDC、フェーズ4)、Streamlit + DuckDB、Snowflake 連携(フェーズ8、30日のトライアル)。環境は dev / prod の2つ(test は作らない。2026-11-14)。同じ AWS アカウントで、東京リージョン。
+S3 + Iceberg + Glue Data Catalog、Athena + dbt-athena、Airflow(ローカルの Docker、フェーズ2)、Terraform、GitHub Actions(OIDC、フェーズ4)、Streamlit + DuckDB。環境は dev / prod の2つ(test は作らない。2026-11-14)。同じ AWS アカウントで、東京リージョン。
 
 ## このリポジトリの進め方
 共通の進め方と教え方は、`~/.claude/CLAUDE.md` と `~/Desktop/Project/CLAUDE.md` にある。ここには、このリポジトリだけのことを書く。
@@ -57,7 +57,7 @@ S3 + Iceberg + Glue Data Catalog、Athena + dbt-athena、Airflow(ローカルの
 - IAM: ロールは `ecom-<環境>-ingest`(raw/ の読み書きだけ)と `ecom-<環境>-transform`。信頼ポリシーは portfolio-admin。reader は作らない。deployer は prod 専用の1つで、フェーズ4で作る(2026-11-14)。AWS CLI のプロファイルは `ecom-dev-ingest` と `ecom-dev-transform`。
 - Terraform: envs/dev、prod を並列に置き、状態は S3 のバックエンド(`use_lockfile`)。環境の定義は terraform/modules/lakehouse_env にまとめた(2026-11-03)。
 - Python: uv、Python 3.12(pandas、pyarrow、boto3、pytest、ruff、ipykernel)。
-- スコープ(2026-11-14 に改訂): 必須はすべて入れ、推奨は選んで入れる。対象外は、セマンティックレイヤー Lv3、OpenLineage、IaC のセキュリティスキャン、障害注入、複数ステップ分析、専用のデータカタログ、CloudWatch に加えて、質問ログ、reader ロール、Runbook、為替 API、test 環境。フェーズ8(Snowflake)とフェーズ9(運用エージェント)は、v1.2 の後ろで任意。
+- スコープ(2026-11-14 に改訂): 必須はすべて入れ、推奨は選んで入れる。対象外は、セマンティックレイヤー Lv3、OpenLineage、IaC のセキュリティスキャン、障害注入、複数ステップ分析、専用のデータカタログ、CloudWatch に加えて、質問ログ、reader ロール、Runbook、為替 API、test 環境。フェーズ6(AI アナリスト)とフェーズ9(運用エージェント)は、仕上げ(フェーズ7、v1.1)の後ろで任意。ガードレールと悪用対策は、フェーズ6を作るときだけの必須。Snowflake 連携は計画から外した(2026-11-29)。
 - 環境と CI(2026-11-14): 環境は dev と prod の2つ。同じアカウントでは test は名前だけの分離になるため、検証は PR の `ecom_ci`(1つだけ、並行する PR は禁止)と、prod への手動承認(plan の要約を見て承認)に集める。CI のロールは3つ(plan 用、CI の dbt 用、prod の deployer)。dev は手元の portfolio-admin のまま。prod のデータは全期間。理由は、フェーズ4で書く ADR を参照。
 - prod と ADR 0016(2026-11-25): 環境は dev と prod の2つで、ADR 0016 が 0001 の「3環境」を置き換えた(「名前で分ける」は有効)。prod は dev と同じモジュールで作った(21 リソース、データは空)。lake バケットの `prevent_destroy` は、モジュールに直接書いたので dev も保護される(`lifecycle` は変数にできないため)。AWS provider の版は、2026-11-26 に dev、prod、global を 6.74.0 にそろえた。
 - GitHub Actions の OIDC(2026-11-26): ロール3つは terraform/global に置き(CI が自分の権限を書き換えられないため)、手元の portfolio-admin だけが apply する。`ecom-ci-plan`(読むだけ。plan は `-lock=false`)と `ecom-ci-dbt`(練習用の `ecom_ci_silver` / `ecom_ci_gold`、`iceberg/ci/`、workgroup `ecom-ci` だけに書ける。Bronze は dev を読むだけ)は作成済み。`ecom-prod-deployer` と権限境界 `ecom-prod-boundary` も作成済み(枠は prod の ingest と transform に付く。deployer は枠つきのロールしか作れず、枠と自分自身は変えられない。lake のデータは読み書きできない)。GitHub の Environments `prod` は、承認者が本人、デプロイできる枝は main だけ。信頼ポリシーの `sub` は完全一致で、PR 用(`pull_request`)と prod 用(`environment:prod`)を分け、書き込みのロールに PR 用の `sub` は許可しない。GitHub の `sub` は、名前に加えて変わらない番号(ID)が付く形(`repo:<owner>@<id>/<repo>@<id>:...`)。アカウント ID は GitHub のシークレット `AWS_ACCOUNT_ID` に置く。prod の dbt は `ecom-prod-transform` を OIDC で借りる。IAM の説明欄は英語のみ。ADR 0017、permissions.md。
@@ -67,7 +67,7 @@ S3 + Iceberg + Glue Data Catalog、Athena + dbt-athena、Airflow(ローカルの
 - Claude Code の構成(2026-11-02): 絶対に止めることは .claude/settings.json の deny と hook(最後の守りは gitleaks)、いつも守ることは CLAUDE.md、ときどきやる手順は .claude/skills、大きな方針のレビューは .claude/agents/plan-critic に置く。あとで入れるものと入れないものは、tasks.md に書いた。
 - シークレット(2026-11-03): 鍵を持たない形(ロールを借りる、OIDC)を第一にする。鍵が要るものは SSM SecureString(`/ecom/<環境>/<用途>`)に置く。詳細は secrets.md を参照。
 - モジュール化と OIDC(2026-11-03): モジュールの入力は `env` と `admin_user_name`。アカウントに1つしか持てないもの(OIDC プロバイダ、Budgets)は global に置く。リソースの移動は `moved` で行い、plan を保存して削除 0 件を確かめてから apply する。理由は docs/adr を参照。
-- AI エージェント(2026-11-03): 分析エージェント(複数ステップ+pptx)はフェーズ6、運用エージェント(質問応答と診断。読み取り専用、ローカルのみ)は新設のフェーズ9。自動修正の PR は実装しない。どちらも先に設計ステップを置く(2026-11-14 に見直し: 設計は統合 ADR 1本。分析エージェントの実装と運用エージェントは、v1.2 の後ろで任意)。細かい仕様は、該当のステップで決める。詳細は handoff §10 と tasks.md を参照。
+- AI エージェント(2026-11-03): 分析エージェント(複数ステップ+pptx)はフェーズ6、運用エージェント(質問応答と診断。読み取り専用、ローカルのみ)は新設のフェーズ9。自動修正の PR は実装しない。どちらも先に設計ステップを置く(2026-11-14 に見直し: 設計は統合 ADR 1本。2026-11-29 に、フェーズ6ごと仕上げの後ろで任意。統合 ADR は、フェーズ6か9を始めるとき最初に書く)。細かい仕様は、該当のステップで決める。詳細は handoff §10 と tasks.md を参照。
 - Silver の orders(2026-11-03): 名前は `orders_from_events`。dbt の incremental + merge で、窓(`--vars` の start_date / end_date。既定値なし)に届いた注文の全出来事を畳む。`{{ }}` の中に `--` のコメントを書かない(Jinja なので構文エラー)。transform ロールに Glue の版の権限を足した(permissions.md を更新)。
 - 使うデータ(2026-11-05): orders、order_items、reviews、customers、sellers、products、translation の7つ。payments と geolocation は使わない。売上は明細の `price + freight_value` で数える(handoff §9)。カテゴリ名は、英訳 → 元の名前 → `unknown` の順で出す(カテゴリが空の商品は売上の約 1.3%)。理由は ADR 0011(1c で書く)。
 - ruff と pytest(2026-11-03): ruff は E / F / I の3種類、1行 100 文字。pytest は `tests/` だけを見て、`pythonpath` にプロジェクト直下を足す。Claude が書くコードとテストには、何をしているかを日本語のコメントで残す。
@@ -87,7 +87,7 @@ S3 + Iceberg + Glue Data Catalog、Athena + dbt-athena、Airflow(ローカルの
 - prod のデプロイ(2026-11-27、フェーズ4の完了): `deploy-prod.yml` の plan は `ecom-ci-plan`(信頼ポリシー `ci_plan_trust` に main の `sub` を足した。`ecom-ci-dbt` は PR 用のまま)、apply は `ecom-prod-deployer`(`environment:prod`)。タグ `DeployCheck` で、承認 → 成功まで確かめた。deployer に `s3:ListBucket`(バケットの存在確認)と、条件なしの `iam:TagRole` / `iam:UntagRole` を足した(`iam:PermissionsBoundary` の条件は、タグの操作に効かないため)。次はフェーズ5。PR チェックは、`changes` ジョブの判定で、plan と dbt を変えた場所に関係するときだけ流す(2026-11-27。流さないものは「スキップ」で、必須チェックは満たされる。`pr-check.yml` 自体が変わると全部流す)。
 
 - 公開用の export(2026-11-28、ADR 0018): Olist は CC BY-NC-SA 4.0 なので、公開は集計だけ(出典と同じライセンスを README とアプリのフッターに書く)。集計は dbt の Gold モデル `pub_` の3表(月 × 州、月 × カテゴリ。元の Gold の5モデルは変えない)。export のスクリプトが Parquet にして GitHub の app/data/ に置き、Streamlit Community Cloud がコードと一緒に読む(無料、AWS の鍵なし)。.gitignore は app/data/*.parquet だけを例外にした。年別・四半期はアプリが月別の合計を足して出す(重複を除いた人数は足せない)。公開 URL は README の冒頭(v1.0、prod から export。Main file path は `app/app.py`。あとから変えられないので、間違えたら作り直す)。
-- セマンティックレイヤーとアプリ(2026-11-28): 指標は semantic/metrics.yml に1か所で定義し、計算式は「sum で集めてから割る」。重複を除いた人数(buyers、repeat_rate)は `rollup: false` で、月を足して年にしない(年は pub_repeat_yearly)。アプリは公開用の Parquet を DuckDB で読み、Athena に接続しない(ADR 0018)。画面のサマリーは事実だけを決まった文型で作り、仮説はフェーズ6。RFM は v1.0 の後。
+- セマンティックレイヤーとアプリ(2026-11-28): 指標は semantic/metrics.yml に1か所で定義し、計算式は「sum で集めてから割る」。重複を除いた人数(buyers、repeat_rate)は `rollup: false` で、月を足して年にしない(年は pub_repeat_yearly)。アプリは公開用の Parquet を DuckDB で読み、Athena に接続しない(ADR 0018)。画面のサマリーは事実だけを決まった文型で作り、仮説はフェーズ6(任意)。RFM は v1.0 の後。
 
 ## 運用メモ
 - 元データは data/olist/ にある(Git の管理外)。届くファイルは data/source/、Raw は data/raw/(どちらも Git の管理外。simulator と run_ingest.py で作り直せる)。
