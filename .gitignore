@@ -251,6 +251,8 @@ data/
 .DS_Store
 .vscode/
 notebooks/
+# 自分の面接の準備(公開しない)
+private/
 
 # Terraform の変数ファイル(本物の値が入るので除外。見本は残す)
 *.tfvars
