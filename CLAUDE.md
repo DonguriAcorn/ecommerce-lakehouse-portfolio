@@ -41,7 +41,8 @@ S3 + Iceberg + Glue Data Catalog、Athena + dbt-athena、Airflow(ローカルの
 - ingestion: パイプラインの Python。run_ingest.py(`--table` と期間を指定して、届いたファイルを日付ごとに Raw へ書く実行役)、schema.py(registry。7表の列と型・種類・期間。送る側との約束)、ingest_table.py(全表で共通の、読む・検証・型)、orders_checks.py(orders だけの追加の検証)、raw_writer.py(監査カラムと Raw の書き出し)、quarantine.py(IngestStop と隔離の書き出し)、run_log.py(JSON Lines のログと、1日ごとの結果)、upload_raw.py(`--date` の1日、または `--start` / `--end` の期間の Raw を boto3 で S3 へ上げる。Airflow のコンテナには aws CLI がない)、upload_logs.py(UTC の今日の run_date の取り込みログと隔離ファイルを、S3 の logs/ と quarantine/ へ上げる)、clean_logs.py(airflow/logs/ と data/logs/ の 90 日超を消す。既定は一覧だけ、`--delete` で消す)、iceberg_maintenance.py(Silver 7表を1表ずつ ALTER → OPTIMIZE → VACUUM。保存期間 7 日を毎回入れる)、dbt_failures.py(dbt の run_results.json から失敗だけを要約して出す)、export_pub.py(公開用の pub_ の4表を Athena で読み、app/data/ に Parquet と status.json を書く。結果は 1000 行ごとにページをめくる。4表を全部確かめてから(公開できない列、0 行)まとめて書く)
 - dbt: dbt_project.yml、profiles.yml(接続先は dev、prod、ci(PR チェック用)。`--target prod` で切り替え。バケット名は環境変数 `LAKE_BUCKET`。`--project-dir dbt --profiles-dir dbt` で使う)、models/sources.yml(Bronze 7表)。Silver のモデルは models/silver/ に置く(orders_from_events と6表。6表は macros/silver_latest.sql を呼ぶ)。Gold は models/gold/(dim_date、dim_product、dim_customer、fact_orders、fact_order_items。`table` で毎回作り直し)。公開用の集計は models/gold/pub/(pub_ の4表。tags [gold, pub])。置き場所は macros/generate_schema_name.sql(`+schema: gold` が `ecom_<環境>_gold` になる)。2列のキーのテストは tests/generic/unique_combination.sql。Gold の YAML は表ごと(dim_customer.yml など)。tests/ には単発のテスト(gold_amount_reconcile.sql、silver_freshness.sql)。macros/pii_hash.sql は、環境変数 `PII_SALT` が必須(dbt を動かすターミナルでは `LAKE_BUCKET` と一緒に `export` する)
 - .github/workflows: pr-check.yml(PR のチェック6つ。上の同名の行と同じ)
-- docs: handoff.md(要件とスコープの原本)、tasks.md(タスクと進捗)
+- docs: handoff.md(要件とスコープの原本)、tasks.md(タスクと進捗)、onboarding.md(案件に入った人向けの案内。構成を変えたら直す)、scope-not-doing.md(やらないことと理由)、images/(全体図 architecture-dataflow.drawio と書き出した .svg、スクリーンショット)
+- private: 面接の一問一答(Git の管理外)
 - docs/design: gold-design.md(Gold の画面ごとの設計。列、粒度、SCD2)、iceberg-maintenance.md(Iceberg の整理の手順と結果)、orders-vertical-slice.md(orders のパイプライン設計)、orders-data-profile.md(元データと出来事の作り方)、replay-tables.md(7表のリプレイの仕様)、permissions.md、error-handling.md、secrets.md
 - docs/adr: 設計判断の記録(0001〜0019。以降は、判断のたびに足す)
 - notebooks: 確認用のノートブック(Git の管理外)
@@ -88,6 +89,8 @@ S3 + Iceberg + Glue Data Catalog、Athena + dbt-athena、Airflow(ローカルの
 
 - 公開用の export(2026-11-28、ADR 0018): Olist は CC BY-NC-SA 4.0 なので、公開は集計だけ(出典と同じライセンスを README とアプリのフッターに書く)。集計は dbt の Gold モデル `pub_` の3表(月 × 州、月 × カテゴリ。元の Gold の5モデルは変えない)。export のスクリプトが Parquet にして GitHub の app/data/ に置き、Streamlit Community Cloud がコードと一緒に読む(無料、AWS の鍵なし)。.gitignore は app/data/*.parquet だけを例外にした。年別・四半期はアプリが月別の合計を足して出す(重複を除いた人数は足せない)。公開 URL は README の冒頭(v1.0、prod から export。Main file path は `app/app.py`。あとから変えられないので、間違えたら作り直す)。
 - セマンティックレイヤーとアプリ(2026-11-28): 指標は semantic/metrics.yml に1か所で定義し、計算式は「sum で集めてから割る」。重複を除いた人数(buyers、repeat_rate)は `rollup: false` で、月を足して年にしない(年は pub_repeat_yearly)。アプリは公開用の Parquet を DuckDB で読み、Athena に接続しない(ADR 0018)。画面のサマリーは事実だけを決まった文型で作り、仮説はフェーズ6(任意)。RFM は v1.0 の後。
+
+- README と onboarding(2026-11-29): ゼロからの再現手順は書かない。README は面接官向け(背景、想定するユーザー、全体図、使ったデータ、技術、実務との違い)、docs/onboarding.md は案件に入った人向け(既存の環境での動かし方)。誇張しない(冪等性の確認は orders、Airflow は手動、鍵なしはパイプラインと CI だけ、月 10 ドルはアラート)。全体図は draw.io で直して SVG に書き出す。
 
 ## 運用メモ
 - 元データは data/olist/ にある(Git の管理外)。届くファイルは data/source/、Raw は data/raw/(どちらも Git の管理外。simulator と run_ingest.py で作り直せる)。
