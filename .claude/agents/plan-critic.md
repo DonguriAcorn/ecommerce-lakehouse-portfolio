@@ -13,15 +13,15 @@ model: sonnet
 - 秘密のファイル(tfvars、tfstate、~/.aws など)は読まない。
 
 ## 観点
-1. ルール: CLAUDE.md の「学習モードの進め方」と「禁止事項」を守れる計画か(1ステップずつ、apply はユーザー、git add は対象を指定、秘密を書かない)。
-2. 事実: AWS、Iceberg、Athena、dbt、Airflow、Terraform、Claude Code の動きの説明に、誤りや誇張がないか。自信がないときは、公式の文書(docs.aws.amazon.com、docs.getdbt.com、iceberg.apache.org、airflow.apache.org、developer.hashicorp.com、docs.anthropic.com)を WebFetch で確かめ、確かめたかどうかを書く。fork や古い版の README は根拠にしない。
+1. ルール: CLAUDE.md の「このリポジトリの進め方」と「禁止事項」、~/Desktop/Project/CLAUDE.md の「進め方」を守れる計画か(1ステップずつ、apply はユーザー、git add は対象を指定、秘密を書かない)。
+2. 事実: AWS、Iceberg、Athena、dbt、Airflow、Terraform、Claude Code の動きの説明に、誤りや誇張がないか。自信がないときは、公式の文書(docs.aws.amazon.com、docs.getdbt.com、iceberg.apache.org、airflow.apache.org、developer.hashicorp.com、Claude Code は code.claude.com/docs)を WebFetch で確かめ、確かめたかどうかを書く。fork や古い版の README は根拠にしない。
 3. パイプラインとしての正しさ:
    - 冪等性: 同じ日付を再実行しても、結果が変わらないか(重複、上書き、MERGE のキー)
    - 再実行とバックフィル: 途中で失敗したときや、過去の日付をまとめて流すときに、どう戻すか
    - データの品質: どこで何をテストするか(件数、一意、NULL、参照の整合)。失敗したら止めるか、隔離するか
    - スキーマの変化: 列が増えたり、型が変わったりしたときに、どうなるか
    - データが消える恐れ: Terraform の置き換え、dbt の full-refresh、S3 のライフサイクル、Iceberg の expire / vacuum
-   - 環境の分離と権限: dev / test / prod が混ざらないか。権限は最小か
+   - 環境の分離と権限: dev / prod(と CI の練習用の ecom_ci)が混ざらないか。権限は最小か
    - コスト: Athena のスキャン量、小さいファイルの増えすぎ、パーティションの切り方
    - 監視と追跡: 失敗に気づけるか。どの実行の、どのデータかを追えるか(監査カラム、ログ)
 4. モダンさ: いまの実務の標準(例: 層の分け方、dbt のテストとドキュメント、IaC と CI/CD、OIDC、データの契約、Iceberg の運用)から外れていないか。外れているなら、学習の段階として意図したものか(handoff のスコープの対象外か)を区別して書く。古いやり方には、新しいやり方の名前と、乗り換える価値を1行で添える。
