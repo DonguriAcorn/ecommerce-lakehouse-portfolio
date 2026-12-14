@@ -29,7 +29,7 @@ S3 + Iceberg + Glue Data Catalog、Athena + dbt-athena、Airflow(ローカルの
 - Claude がコミットするときは、毎回、skill の session-end の「上げてはいけないデータの確認」をしてからにする。
 
 ## リポジトリの構成
-- .claude: settings.json(Git に入る allow / ask / deny と hook の登録)、hooks(guard-bash.sh: 危ない Bash を止める)、skills(session-start、session-end、tf-plan、reviewing-plans-with-critic)、agents(plan-critic、モデルは sonnet)、rules(iceberg.md: Iceberg のファイルを触るときだけ読む)。共通の hook、deny、skill は `~/.claude` にある
+- .claude: settings.json(Git に入る allow / ask / deny と hook の登録)、hooks(guard-bash.sh: 危ない Bash を止める。`~/.claude/hooks/guard-bash.sh` と同じ内容の写しで、クローンした人の見本。変えるときは共通の側で直してテストし、ここへコピーする。2026-12-15)、skills(session-start、session-end、tf-plan、reviewing-plans-with-critic)、agents(plan-critic、モデルは sonnet)、rules(iceberg.md: Iceberg のファイルを触るときだけ読む)。共通の hook、deny、skill は `~/.claude` にある
 - .pre-commit-config.yaml: コミットの前の gitleaks と ruff-check(`--fix` つき。ruff-format は入れない。版は uv.lock と同じ。`uv run pre-commit install` は、マシンごとに1回)
 - terraform/bootstrap: 状態ファイル用の S3 バケット
 - terraform/global: アカウント共通のリソース(budgets.tf、github_oidc.tf、ci_plan.tf、ci_dbt.tf、prod_boundary.tf、prod_deployer.tf。状態は S3 の global/terraform.tfstate)
